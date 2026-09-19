@@ -3,6 +3,13 @@
   "main": "src/server.ts",
   "compatibility_date": "2026-04-08",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    { "pattern": "course-agent.xiang233.com", "custom_domain": true }
+  ],
+  // Served only on the custom domain: shared *.workers.dev hostnames are often
+  // flagged by security filters, which is why the demo moved off it
+  "workers_dev": false,
+  "preview_urls": false,
   "ai": {
     "binding": "AI"
   },

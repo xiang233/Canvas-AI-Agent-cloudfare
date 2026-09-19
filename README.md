@@ -1,7 +1,6 @@
-# Canvas AI Agent — Cloudflare Edition
+# Canvas AI Agent: Cloudflare Edition
 
-**Demo**: https://canvas-ai-agent.zhengzhsam.workers.dev/ (using my Canvas resources)
-
+**Demo**: https://course-agent.xiang233.com (read-only, answers from my own Canvas data)
 
 An AI-powered Canvas LMS assistant rebuilt on Cloudflare's platform.
 
@@ -39,15 +38,17 @@ npm run dev
 
 Open http://localhost:5173 (or whatever port Wrangler uses).
 
-> Note: Workers AI bindings work locally with `wrangler dev` — no extra setup needed.
+> Note: Workers AI bindings work locally with `wrangler dev`, no extra setup needed.
 
-### 4. Deploy to Cloudflare
+### 4. Test and deploy
 
 ```bash
-npm run deploy
+npm test          # offline tests: no network, no keys
+npm run deploy    # runs the type check and tests first, deploys only if both pass
 ```
 
-Your agent will be live at `https://canvas-ai-agent.<your-subdomain>.workers.dev`
+`wrangler.jsonc` routes the Worker to the demo's custom domain. To deploy your own copy, replace the
+`routes` entry with a domain on your Cloudflare account, or remove it and set `"workers_dev": true`.
 
 ---
 
@@ -55,10 +56,10 @@ Your agent will be live at `https://canvas-ai-agent.<your-subdomain>.workers.dev
 
 | Requirement | Implementation |
 |---|---|
-| **LLM** | Llama 3.3 70B FP8 via `@cloudflare/ai-sdk-provider` + Workers AI binding |
-| **Workflow / coordination** | `AIChatAgent` on Durable Objects — each session is its own stateful instance |
+| **LLM** | Llama 3.3 70B FP8 via `workers-ai-provider` + Workers AI binding |
+| **Workflow / coordination** | `AIChatAgent` on Durable Objects: each session is its own stateful instance |
 | **User input (chat)** | WebSocket chat UI, session persisted via `localStorage` |
-| **Memory / state** | Durable Object SQLite via `this.setState()` — survives restarts and deploys |
+| **Memory / state** | Durable Object SQLite: `AIChatAgent` persists the conversation, which survives restarts and deploys |
 
 ---
 
@@ -66,33 +67,54 @@ Your agent will be live at `https://canvas-ai-agent.<your-subdomain>.workers.dev
 
 ```
 Browser (index.html)
-    │  WebSocket  /agents/CanvasAgent/{sessionId}
+    │  WebSocket  /agents/canvas-agent/{sessionId}
     ▼
 Cloudflare Worker (src/server.ts)
     │  routeAgentRequest()
     ▼
 CanvasAgent Durable Object (one per session)
     ├── AIChatAgent (message history in SQLite)
-    ├── streamText() → Llama 3.3 via Workers AI
-    └── 21 Canvas tools → fetch() → wustl.instructure.com API
+    ├── 1. Plan: Llama picks tools, seeing the student's real course list
+    ├── 2. Validate: the plan is checked against the tool registry and course list
+    ├── 3. Execute: read-only Canvas calls → fetch() → Canvas REST API
+    └── 4. Answer: streamText() → Llama 3.3, from the rendered results
 ```
 
 Each user gets their own Durable Object instance identified by `sessionId` (stored in `localStorage`).
 The agent hibernates when idle (no cost) and wakes on the next message.
 
+Every question costs exactly two model calls (plan, answer), which keeps it predictable and well
+inside the Workers AI free allowance.
+
+### One registry, one envelope
+
+`src/tools.ts` is the single source for what the planner is told, how a plan is validated, and how
+each result is shown to the model. Every result reaches the model in the same envelope:
+
+```
+[canvas_get_announcements · course: Deep Reinforcement Learning · 8 of 18 shown · sorted by posted_at, newest first]
+{"title":"…","posted_at":"2025-12-16T17:54:14Z","message":"…"}
+```
+
+The header says which course the data belongs to, how many items were cut, and their order. Each
+tool declares its fields, sort and row limit as data, so a new tool gets the same guarantees by
+adding an entry. The planner picks course ids from the student's real course list, and a call whose
+id is not in that list is rejected rather than guessed.
+
 ---
 
-## Canvas Tools Included
+## Canvas Tools
+
+All read-only. Course-scoped tools take a `course_id` from the student's course list.
 
 | Category | Tools |
 |---|---|
-| Courses | `canvas_list_courses`, `canvas_get_modules`, `canvas_get_module_items` |
-| Assignments | `canvas_get_assignments`, `canvas_submit_assignment` |
-| Files | `canvas_get_files`, `canvas_get_file_info`, `canvas_get_folders`, `canvas_get_folder_files`, `canvas_search_files` |
-| Discussions | `canvas_get_discussions`, `canvas_post_discussion`, `canvas_get_announcements` |
-| Pages | `canvas_get_pages`, `canvas_get_page_content` |
-| Grades & Calendar | `canvas_get_grades`, `canvas_get_calendar_events`, `canvas_get_todo_items`, `canvas_get_upcoming_events` |
-| Quizzes & Groups | `canvas_get_quizzes`, `canvas_get_groups` |
+| Courses | `canvas_list_courses`, `canvas_get_modules` |
+| Coursework | `canvas_get_assignments`, `canvas_get_quizzes`, `canvas_get_grades` |
+| Communication | `canvas_get_announcements`, `canvas_get_discussions` |
+| Files | `canvas_get_files`, `canvas_search_files` |
+| Deadlines & calendar | `canvas_get_todo_items`, `canvas_get_upcoming_events`, `canvas_get_calendar_events` |
+| Groups | `canvas_get_groups` |
 
 ---
 
@@ -101,11 +123,16 @@ The agent hibernates when idle (no cost) and wakes on the next message.
 ```
 canvas-agent-cf/
 ├── src/
-│   ├── server.ts          # CanvasAgent Durable Object + Worker entry point
-│   └── canvas-tools.ts    # All Canvas API fetch() calls
+│   ├── server.ts             # Worker entry point + CanvasAgent Durable Object (plan, run, answer)
+│   ├── tools.ts              # Tool registry: planner prompt, plan validation, result envelope
+│   ├── canvas-tools.ts       # Canvas REST API fetch() calls
+│   ├── workers-ai-stream.ts  # Drops the duplicate text Workers AI streams in two formats
+│   └── agent/prompt.ts       # Answering system prompt
+├── test/
+│   └── tools.test.ts         # Offline tests (node:test, bundled with esbuild)
 ├── public/
-│   └── index.html         # Chat frontend (vanilla JS, no build step)
-├── wrangler.jsonc          # Cloudflare config (Workers AI + Durable Objects)
+│   └── index.html            # Chat frontend (vanilla JS, no build step)
+├── wrangler.jsonc            # Cloudflare config (Workers AI + Durable Objects + custom domain)
 ├── package.json
 └── tsconfig.json
 ```
