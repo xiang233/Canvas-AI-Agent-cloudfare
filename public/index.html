@@ -1,195 +1,332 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canvas AI</title>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <style>
-    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-    :root{--bg:#0c0d0f;--surface:#141518;--surface2:#1c1e22;--border:#2a2d33;--accent:#e8ff5a;--accent-dim:rgba(232,255,90,0.12);--text:#e8eaed;--text-dim:#6b7280;--text-dimmer:#3d4148;--red:#ff5a5a;--green:#5aff8c}
-    html,body{height:100%;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif}
-    .app{display:grid;grid-template-rows:56px 1fr auto;height:100vh;max-width:860px;margin:0 auto}
-    header{display:flex;align-items:center;justify-content:space-between;padding:0 24px;border-bottom:1px solid var(--border)}
-    .logo{display:flex;align-items:center;gap:10px}
-    .logo-mark{width:28px;height:28px;background:var(--accent);border-radius:6px;display:grid;place-items:center;font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--bg)}
-    .logo-text{font-size:14px;font-weight:500}
-    .logo-sub{font-size:11px;color:var(--text-dim);font-family:'DM Mono',monospace}
-    .status-dot{width:7px;height:7px;border-radius:50%;background:var(--text-dimmer);transition:all 0.4s}
-    .status-dot.ready{background:var(--green);box-shadow:0 0 8px var(--green)}
-    .status-dot.error{background:var(--red)}
-    .session-badge{font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dimmer);background:var(--surface);border:1px solid var(--border);padding:3px 8px;border-radius:20px}
-    .messages{overflow-y:auto;padding:32px 24px;display:flex;flex-direction:column;gap:2px;scroll-behavior:smooth}
-    .messages::-webkit-scrollbar{width:4px}
-    .messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
-    .msg{display:flex;gap:12px;padding:14px 0;animation:fadeUp 0.2s ease}
-    @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-    .msg-avatar{width:28px;height:28px;border-radius:6px;flex-shrink:0;display:grid;place-items:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;margin-top:1px}
-    .msg.user .msg-avatar{background:var(--accent-dim);color:var(--accent);border:1px solid rgba(232,255,90,0.25)}
-    .msg.ai .msg-avatar{background:var(--surface2);color:var(--text-dim);border:1px solid var(--border)}
-    .msg-body{flex:1;min-width:0}
-    .msg-role{font-size:11px;font-family:'DM Mono',monospace;color:var(--text-dimmer);margin-bottom:6px;letter-spacing:.05em;text-transform:uppercase}
-    .msg.user .msg-role{color:rgba(232,255,90,0.4)}
-    .msg-text{font-size:14px;line-height:1.65;color:var(--text);white-space:pre-wrap;word-break:break-word}
-    .msg.user .msg-text{color:#c8cad0}
-    .typing-dots{display:inline-flex;gap:4px;align-items:center;padding:4px 0}
-    .typing-dots span{width:5px;height:5px;border-radius:50%;background:var(--text-dimmer);animation:bounce 1.2s infinite}
-    .typing-dots span:nth-child(2){animation-delay:.2s}
-    .typing-dots span:nth-child(3){animation-delay:.4s}
-    @keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-5px)}}
-    .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text-dimmer);text-align:center;padding:40px}
-    .empty-icon{font-size:36px;margin-bottom:8px}
-    .empty h2{font-size:16px;font-weight:500;color:var(--text-dim)}
-    .empty p{font-size:13px;line-height:1.5;max-width:320px}
-    .suggestions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;justify-content:center}
-    .suggestion{font-size:12px;padding:7px 14px;border:1px solid var(--border);border-radius:20px;background:var(--surface);color:var(--text-dim);cursor:pointer;transition:all 0.15s;font-family:'DM Mono',monospace}
-    .suggestion:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim)}
-    .input-bar{padding:16px 24px 24px;border-top:1px solid var(--border)}
-    .input-wrap{display:flex;gap:10px;align-items:flex-end;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;transition:border-color 0.15s}
-    .input-wrap:focus-within{border-color:rgba(232,255,90,0.35)}
-    textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;line-height:1.5;resize:none;min-height:22px;max-height:140px}
-    textarea::placeholder{color:var(--text-dimmer)}
-    .send-btn{width:34px;height:34px;border-radius:7px;border:none;background:var(--accent);color:var(--bg);display:grid;place-items:center;cursor:pointer;flex-shrink:0;transition:all 0.15s}
-    .send-btn:disabled{opacity:0.3;cursor:not-allowed}
-    .send-btn:not(:disabled):hover{transform:scale(1.05)}
-    .send-btn svg{width:15px;height:15px}
-    .input-hint{font-size:11px;color:var(--text-dimmer);font-family:'DM Mono',monospace;margin-top:8px;text-align:center}
-    .input-hint kbd{font-family:inherit;background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:1px 5px}
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Course Agent Demo</title>
+<meta name="description" content="Personal project by xiang233: an LLM agent over the author's own Canvas LMS data, running on Cloudflare Workers AI. Not affiliated with Instructure or Washington University in St. Louis." />
+<meta name="robots" content="noindex" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* Light: warm paper. Dark: warm slate of the same hue, so toggling only flips lightness */
+  :root, [data-theme="light"] {
+    --bg:#faf7f3; --surface:#f2ede6; --surface2:#eae3d9; --border:#e2d9cd;
+    --text:#241f1a; --text-mid:#57503f; --dim:#8d8378; --dimmer:#a89e94;
+    --accent:#d3384f; --accent-soft:#fbe9ec; --accent-line:#f2ccd4;
+    --ok:#2e8f63; --ok-soft:#e6f4ec; --ok-line:#b9dfcb;
+  }
+  [data-theme="dark"] {
+    --bg:#332926; --surface:#3e332f; --surface2:#4c403a; --border:#584b45;
+    --text:#f7f1ed; --text-mid:#ddcdc4; --dim:#c4b3a8; --dimmer:#9c8a7f;
+    --accent:#f0697d; --accent-soft:rgba(240,105,125,.14); --accent-line:rgba(240,105,125,.34);
+    --ok:#88d0a6; --ok-soft:rgba(136,208,166,.15); --ok-line:rgba(136,208,166,.3);
+  }
+
+  html, body {
+    height:100%; background:var(--bg); color:var(--text);
+    font-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont,
+                 "Segoe UI", system-ui, sans-serif;
+    transition: background .25s ease, color .25s ease;
+  }
+  .app { display:grid; grid-template-rows:56px 1fr auto; height:100vh; height:100dvh;
+         max-width:880px; margin:0 auto; }
+
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px;
+           padding:0 24px; border-bottom:1px solid var(--border); }
+  .logo-text { font-size:14px; font-weight:650; }
+  .logo-sub { font-size:10.5px; color:var(--dim); margin-top:1px; }
+  .head-right { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+  .badge { font-size:9.5px; padding:3.5px 9px; border-radius:20px; white-space:nowrap;
+           background:var(--surface); border:1px solid var(--border); color:var(--dim); }
+  .badge.live { background:var(--ok-soft); border-color:var(--ok-line); color:var(--ok); }
+  .badge.down { background:var(--accent-soft); border-color:var(--accent-line); color:var(--accent); }
+  .source-link { font-size:11px; color:var(--dim); text-decoration:none;
+                 border-bottom:1px solid var(--border); transition:all .15s; }
+  .source-link:hover { color:var(--accent); border-color:var(--accent-line); }
+  .theme-btn { width:28px; height:28px; border-radius:8px; border:1px solid var(--border);
+               background:var(--surface); color:var(--dim); cursor:pointer;
+               display:grid; place-items:center; font-size:13px; transition:all .15s; }
+  .theme-btn:hover { color:var(--accent); border-color:var(--accent-line); }
+
+  .messages { overflow-y:auto; padding:28px 24px; display:flex; flex-direction:column; gap:2px; }
+  .messages::-webkit-scrollbar { width:5px; }
+  .messages::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+
+  .msg { display:flex; gap:12px; padding:10px 0; animation:fadeUp .2s ease; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  .av { width:27px; height:27px; border-radius:7px; flex-shrink:0; display:grid; place-items:center;
+        font-size:10px; font-weight:600; margin-top:1px; }
+  .msg.user .av { background:var(--surface2); color:var(--text-mid); border:1px solid var(--border); }
+  .msg.ai   .av { background:var(--accent); color:#fff; }
+  .body { flex:1; min-width:0; }
+  .role { font-size:9.5px; letter-spacing:.05em; text-transform:uppercase;
+          color:var(--dim); margin-bottom:6px; }
+  .text { font-size:14px; line-height:1.62; white-space:pre-wrap; word-break:break-word; }
+  .msg.user .text { color:var(--text-mid); }
+  .text strong { font-weight:650; }
+  .text code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+               background:var(--surface2); border-radius:4px; padding:1px 5px; }
+  .note { font-size:10px; margin-top:8px; color:var(--dim); }
+  .note.err { color:var(--accent); }
+  .dots { display:inline-flex; gap:4px; align-items:center; padding:4px 0; }
+  .dots span { width:5px; height:5px; border-radius:50%; background:var(--dimmer); animation:bounce 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay:.2s; } .dots span:nth-child(3) { animation-delay:.4s; }
+  @keyframes bounce { 0%,60%,100% { transform:none; } 30% { transform:translateY(-5px); } }
+
+  .empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+           gap:8px; color:var(--dim); text-align:center; padding:40px 8px; }
+  .empty-icon { font-size:34px; margin-bottom:6px; }
+  .empty h2 { font-size:16px; font-weight:600; color:var(--text-mid); }
+  .empty p { font-size:13px; line-height:1.55; max-width:380px; }
+  .empty .disclaimer { font-size:11px; color:var(--dimmer); }
+  .suggestions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; justify-content:center; }
+  .suggestion { font-size:12px; padding:7px 14px; border:1px solid var(--border); border-radius:20px;
+                background:var(--surface); color:var(--dim); cursor:pointer; transition:all .15s;
+                font-family:inherit; }
+  .suggestion:hover { border-color:var(--accent-line); color:var(--accent); background:var(--accent-soft); }
+
+  .inbar { padding:0 24px 20px; }
+  .inwrap { background:var(--surface); border:1px solid var(--border); border-radius:13px;
+            padding:12px 14px 10px; transition:border-color .15s; }
+  .inwrap:focus-within { border-color:var(--accent-line); }
+  textarea { width:100%; background:transparent; border:none; outline:none; color:var(--text);
+             font-family:inherit; font-size:14px; line-height:1.5; resize:none;
+             min-height:24px; max-height:130px; margin-bottom:11px; display:block; }
+  textarea::placeholder { color:var(--dim); }
+  .ctrl { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .stack { font-size:10px; color:var(--dim); }
+  .sendb { width:30px; height:30px; border-radius:9px; border:none; background:var(--accent);
+           color:#fff; display:grid; place-items:center; cursor:pointer; flex-shrink:0; transition:all .15s; }
+  .sendb:disabled { opacity:.35; cursor:default; }
+  .sendb:not(:disabled):hover { transform:scale(1.06); }
+  /* The hidden attribute does not apply to SVG elements, so hide them explicitly */
+  .sendb svg[hidden] { display:none; }
+  .hint { font-size:10.5px; color:var(--dimmer); text-align:center; margin-top:10px; }
+
+  @media (max-width: 600px) {
+    header, .messages, .inbar { padding-left:16px; padding-right:16px; }
+    .logo-sub { display:none; }
+  }
+</style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="logo">
-      <div class="logo-mark">C↑</div>
-      <div>
-        <div class="logo-text">Canvas AI</div>
-        <div class="logo-sub">wustl.instructure.com</div>
-      </div>
+    <div>
+      <div class="logo-text">Course Agent</div>
+      <div class="logo-sub">personal demo · by xiang233</div>
     </div>
-    <div style="display:flex;align-items:center;gap:12px">
-      <span class="session-badge" id="sessionBadge">connecting…</span>
-      <div class="status-dot" id="statusDot"></div>
+    <div class="head-right">
+      <a class="source-link" href="https://github.com/xiang233/cf_ai_canvas_agent" target="_blank" rel="noopener">source</a>
+      <span class="badge" id="badge">connecting…</span>
+      <button class="theme-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">◐</button>
     </div>
   </header>
+
   <div class="messages" id="messages">
     <div class="empty" id="empty">
       <div class="empty-icon">🎓</div>
-      <h2>Canvas AI Agent</h2>
-      <p>Powered by Llama 3.3 on Cloudflare Workers AI. Ask about your courses, assignments, grades, or files.</p>
+      <h2>Course Agent</h2>
+      <p>An LLM agent that answers questions about my own Canvas courses through the Canvas API, read-only.</p>
+      <p class="disclaimer">Personal project, not affiliated with Instructure or WashU. No sign-in, nothing to enter but questions.</p>
       <div class="suggestions">
-        <div class="suggestion" onclick="suggest(this)">What courses am I in?</div>
-        <div class="suggestion" onclick="suggest(this)">Any upcoming assignments?</div>
-        <div class="suggestion" onclick="suggest(this)">Show my todo list</div>
-        <div class="suggestion" onclick="suggest(this)">Upcoming calendar events</div>
+        <button class="suggestion" onclick="suggest(this)">What courses am I in?</button>
+        <button class="suggestion" onclick="suggest(this)">What's the latest announcement in Deep Reinforcement Learning?</button>
+        <button class="suggestion" onclick="suggest(this)">What assignments were in Multi-Agent Systems?</button>
+        <button class="suggestion" onclick="suggest(this)">What modules are in Algorithms for Computational Biology?</button>
       </div>
     </div>
   </div>
-  <div class="input-bar">
-    <div class="input-wrap">
-      <textarea id="input" placeholder="Ask about courses, assignments, grades, files…" rows="1"
-        onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
-      <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>
-        </svg>
-      </button>
+
+  <div class="inbar">
+    <div class="inwrap">
+      <textarea id="input" rows="1" placeholder="Ask about courses, assignments, grades, files…"
+                onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <div class="ctrl">
+        <span class="stack">Llama 3.3 · Workers AI · Durable Objects</span>
+        <button class="sendb" id="sendBtn" onclick="onSendClick()" disabled aria-label="Send">
+          <svg id="iconSend" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+          <svg id="iconStop" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" hidden>
+            <rect x="5" y="5" width="14" height="14" rx="2.5"></rect>
+          </svg>
+        </button>
+      </div>
     </div>
-    <div class="input-hint"><kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for newline</div>
+    <div class="hint">Enter to send · Shift+Enter for newline</div>
   </div>
 </div>
+
 <script>
 const SESSION_KEY = "canvas_ai_v4";
-let sessionId = localStorage.getItem(SESSION_KEY) || Math.random().toString(36).slice(2,10);
-localStorage.setItem(SESSION_KEY, sessionId);
+let sessionId = null;
+try { sessionId = localStorage.getItem(SESSION_KEY); } catch (e) {}
+if (!sessionId) {
+  sessionId = Math.random().toString(36).slice(2, 10);
+  try { localStorage.setItem(SESSION_KEY, sessionId); } catch (e) {}
+}
 
 const messagesEl = document.getElementById("messages");
-const inputEl = document.getElementById("input");
+const input = document.getElementById("input");
 const sendBtn = document.getElementById("sendBtn");
-const statusDot = document.getElementById("statusDot");
-const sessionBadge = document.getElementById("sessionBadge");
+const badge = document.getElementById("badge");
 
-let ws, connected = false, isStreaming = false, currentAiEl = null, msgN = 0;
+let ws, connected = false, busy = false, msgN = 0;
+// The in-flight request and the elements its chunks render into
+let current = null;          // { id, text, body, started, raw }
 
+/* ── Theme ── */
+const themeBtn = document.getElementById("themeBtn");
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  themeBtn.textContent = t === "dark" ? "◑" : "◐";
+}
+themeBtn.onclick = () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try { localStorage.setItem("theme", next); } catch (e) {}
+};
+try {
+  const saved = localStorage.getItem("theme");
+  if (saved) applyTheme(saved);
+  else if (window.matchMedia("(prefers-color-scheme: dark)").matches) applyTheme("dark");
+} catch (e) {}
+
+/* ── UI helpers ── */
 function uid() { return "msg-" + Date.now() + "-" + msgN++; }
+function scroll() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+function autoResize(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 130) + "px"; }
+function removeEmpty() { document.getElementById("empty")?.remove(); }
+
 function setConnected(v) {
   connected = v;
-  statusDot.className = "status-dot " + (v ? "ready" : "error");
-  sessionBadge.textContent = v ? "session·" + sessionId.slice(0,6) : "disconnected";
+  badge.textContent = v ? "session · " + sessionId.slice(0, 6) : "reconnecting…";
+  badge.className = "badge " + (v ? "live" : "down");
   updateBtn();
 }
-function updateBtn() { sendBtn.disabled = isStreaming || !connected || !inputEl.value.trim(); }
-function autoResize(el) { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight,140)+"px"; updateBtn(); }
-function scrollBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
-function removeEmpty() { const e = document.getElementById("empty"); if(e) e.remove(); }
+function updateBtn() {
+  sendBtn.disabled = busy ? false : (!connected || !input.value.trim());
+}
+function setBusy(on) {
+  busy = on;
+  document.getElementById("iconSend").hidden = on;
+  document.getElementById("iconStop").hidden = !on;
+  sendBtn.setAttribute("aria-label", on ? "Stop" : "Send");
+  updateBtn();
+}
+input.addEventListener("input", updateBtn);
 
-function addUserMsg(text) {
+function addMsg(role, text) {
   removeEmpty();
-  const d = document.createElement("div");
-  d.className = "msg user";
-  d.innerHTML = `<div class="msg-avatar">you</div><div class="msg-body"><div class="msg-role">you</div><div class="msg-text">${text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</div></div>`;
-  messagesEl.appendChild(d); scrollBottom();
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.innerHTML = '<div class="av">' + (role === "user" ? "You" : "AI") + "</div>" +
+    '<div class="body"><div class="role">' + (role === "user" ? "You" : "Agent · Llama 3.3") + "</div>" +
+    '<div class="text"></div></div>';
+  // The student's own text stays plain; the agent's is rendered as markdown
+  const textEl = el.querySelector(".text");
+  if (role === "user") textEl.textContent = text || "";
+  else textEl.innerHTML = renderMarkdown(text || "");
+  messagesEl.appendChild(el); scroll();
+  return el;
+}
+function addNote(body, text, isErr) {
+  const n = document.createElement("div");
+  n.className = "note" + (isErr ? " err" : "");
+  n.textContent = text;
+  body.appendChild(n);
+}
+function finish() { current = null; setBusy(false); scroll(); }
+
+/* ── Markdown ── */
+// The subset models actually emit, rendered safely: HTML is escaped before any
+// markup is added. Lines keep their breaks (.text is pre-wrap), so lists need no
+// block markup. Only * marks italics: course names like Fall_2025.CSE contain _.
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function renderMarkdown(src) {
+  return escapeHtml(src)
+    .replace(/^#{1,6}\s+(.+)$/gm, "<strong>$1</strong>")
+    .replace(/^(\s*)[*-]\s+/gm, "$1• ")
+    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
 }
 
-function addAiShell() {
-  removeEmpty();
-  const d = document.createElement("div");
-  d.className = "msg ai";
-  d.innerHTML = `<div class="msg-avatar">ai</div><div class="msg-body"><div class="msg-role">canvas ai · llama 3.3</div><div class="msg-text ai-stream"><div class="typing-dots"><span></span><span></span><span></span></div></div></div>`;
-  messagesEl.appendChild(d);
-  currentAiEl = d.querySelector(".ai-stream");
-  scrollBottom();
+function textOf(m) {
+  return typeof m.content === "string" ? m.content
+    : (m.parts || []).filter(p => p.type === "text").map(p => p.text).join("");
 }
 
-function appendStream(text) {
-  if (!currentAiEl) return;
-  if (currentAiEl.querySelector(".typing-dots")) currentAiEl.innerHTML = "";
-  currentAiEl.textContent += text;
-  scrollBottom();
+/* ── History ── */
+// The agent does not replay history over the socket; like the official client,
+// fetch it over HTTP and replace what is on screen rather than append to it
+async function loadHistory() {
+  if (busy) return;
+  try {
+    const res = await fetch(`/agents/canvas-agent/${sessionId}/get-messages`);
+    if (!res.ok) return;
+    const list = (await res.json())
+      .filter(m => (m.role === "user" || m.role === "assistant") && textOf(m));
+    if (!list.length || busy) return;
+    messagesEl.querySelectorAll(".msg").forEach(el => el.remove());
+    list.forEach(m => addMsg(m.role === "user" ? "user" : "ai", textOf(m)));
+  } catch (e) {}
 }
 
-function finalizeStream() { currentAiEl = null; isStreaming = false; updateBtn(); }
-
+/* ── Connection ── */
 function connect() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   ws = new WebSocket(`${proto}//${location.host}/agents/canvas-agent/${sessionId}`);
-  ws.onopen = () => setConnected(true);
-  ws.onclose = () => { setConnected(false); setTimeout(connect, 3000); };
+  ws.onopen = () => { setConnected(true); loadHistory(); };
+  ws.onclose = () => {
+    setConnected(false);
+    // A dropped connection ends the in-flight answer; say so rather than spin forever
+    if (current) { addNote(current.body, "○ connection lost", true); finish(); }
+    setTimeout(connect, 3000);
+  };
   ws.onerror = () => setConnected(false);
   ws.onmessage = (event) => {
     let d; try { d = JSON.parse(event.data); } catch { return; }
-    
-    // Restore history
-    if (d.type === "cf_agent_chat_messages" && Array.isArray(d.messages)) {
-      d.messages.forEach(m => {
-        const txt = typeof m.content === "string" ? m.content : (m.parts||[]).filter(p=>p.type==="text").map(p=>p.text).join("");
-        if (!txt) return;
-        if (m.role === "user") addUserMsg(txt);
-        else if (m.role === "assistant") { addAiShell(); if(currentAiEl) currentAiEl.textContent = txt; finalizeStream(); }
-      });
-      return;
-    }
 
-    // Stream chunks - body is a JSON string with {type, delta} 
+    // Stream chunks: body is a JSON string such as {type:"text-delta", delta}.
+    // Chunks of a request the user stopped are ignored by id.
     if (d.type === "cf_agent_use_chat_response") {
+      if (!current || d.id !== current.id) return;
       if (d.body) {
-        try {
-          const b = JSON.parse(d.body);
-          if (b.type === "text-delta" && b.delta) appendStream(b.delta);
-        } catch {}
+        let b; try { b = JSON.parse(d.body); } catch { b = null; }
+        if (b && b.type === "text-delta" && b.delta) {
+          current.started = true;
+          // Render the whole accumulated text: markup can arrive split across deltas
+          current.raw += b.delta;
+          current.text.innerHTML = renderMarkdown(current.raw); scroll();
+        } else if (b && b.type === "error") {
+          addNote(current.body, "⚠ " + String(b.errorText || "error").slice(0, 160), true);
+        }
       }
-      if (d.done === true) finalizeStream();
+      if (d.done === true) {
+        if (!current.started) current.text.textContent = "(no answer returned)";
+        finish();
+      }
     }
   };
 }
 
-function sendMessage() {
-  const text = inputEl.value.trim();
-  if (!text || isStreaming || !connected) return;
-  addUserMsg(text);
-  addAiShell();
-  isStreaming = true; updateBtn();
+/* ── Sending and stopping ── */
+function send() {
+  const text = input.value.trim();
+  if (!text || busy || !connected) return;
+  addMsg("user", text);
+  const ai = addMsg("ai", "");
+  const textEl = ai.querySelector(".text");
+  textEl.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
   const id = uid();
+  current = { id, text: textEl, body: ai.querySelector(".body"), started: false, raw: "" };
+  setBusy(true);
   ws.send(JSON.stringify({
     type: "cf_agent_use_chat_request",
     id,
@@ -200,12 +337,28 @@ function sendMessage() {
       })
     }
   }));
-  inputEl.value = ""; inputEl.style.height = "auto"; updateBtn();
+  input.value = ""; autoResize(input); updateBtn();
 }
 
-function suggest(el) { inputEl.value = el.textContent; sendMessage(); }
-function handleKey(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }
-inputEl.addEventListener("input", updateBtn);
+function stop() {
+  if (!current) return;
+  try { ws.send(JSON.stringify({ type: "cf_agent_chat_request_cancel", id: current.id })); } catch (e) {}
+  // Keep whatever already streamed; mark the answer as stopped, not failed
+  if (!current.started) current.text.textContent = "";
+  addNote(current.body, "○ stopped");
+  finish();
+  input.focus();
+}
+
+function onSendClick() { busy ? stop() : send(); }
+function suggest(el) { input.value = el.textContent.trim(); autoResize(input); send(); }
+function handleKey(e) {
+  // During IME composition, Enter confirms a candidate rather than sending.
+  // isComposing covers modern browsers; keyCode 229 is what older ones report.
+  if (e.isComposing || e.keyCode === 229) return;
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+}
+
 connect();
 </script>
 </body>
