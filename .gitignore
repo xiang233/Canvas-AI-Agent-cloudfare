@@ -1,6 +1,7 @@
 node_modules/
 .wrangler/
 dist/
+.test-build/
 .dev.vars
 *.env
 .env

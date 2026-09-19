@@ -7,7 +7,9 @@
     "types": ["@cloudflare/workers-types"],
     "strict": true,
     "jsx": "react-jsx",
-    "experimentalDecorators": false
+    "experimentalDecorators": false,
+    "noEmit": true,
+    "skipLibCheck": true
   },
   "include": ["src/**/*", "worker-configuration.d.ts"]
 }

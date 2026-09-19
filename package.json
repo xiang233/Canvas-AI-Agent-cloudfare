@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "typecheck": "tsc -p .",
+    "test": "esbuild test/tools.test.ts --bundle --platform=node --format=esm --outfile=.test-build/tools.test.mjs --log-level=warning && node --test .test-build/tools.test.mjs",
+    "deploy": "npm run typecheck && npm test && wrangler deploy",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {

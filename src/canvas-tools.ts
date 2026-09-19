@@ -10,12 +10,17 @@ export interface CanvasConfig {
 }
 
 async function canvasFetch(cfg: CanvasConfig, path: string, opts: RequestInit = {}): Promise<unknown> {
-  const url = `${cfg.baseUrl}/api/v1${path}`;
+  // Tolerate a trailing slash on the base URL and stray whitespace in either secret
+  const url = `${cfg.baseUrl.trim().replace(/\/+$/, "")}/api/v1${path}`;
   const res = await fetch(url, {
     ...opts,
     headers: {
-      Authorization: `Bearer ${cfg.token}`,
+      Authorization: `Bearer ${cfg.token.trim()}`,
       "Content-Type": "application/json",
+      Accept: "application/json",
+      // Workers send no User-Agent by default, and Canvas answers such requests
+      // with a 403 "Not Authorized" HTML page even when the token is valid
+      "User-Agent": "course-agent-demo (+https://course-agent.xiang233.com)",
       ...(opts.headers || {}),
     },
   });
@@ -23,12 +28,9 @@ async function canvasFetch(cfg: CanvasConfig, path: string, opts: RequestInit = 
     const text = await res.text();
     throw new Error(`Canvas API error ${res.status} on ${path}: ${text.slice(0, 100)}`);
   }
-  const data = await res.json();
-  // Truncate arrays to save context window tokens
-  if (Array.isArray(data) && data.length > 10) {
-    return data.slice(0, 10);
-  }
-  return data;
+  // Returned whole: server.ts compacts results for the model, so truncating here
+  // would only hide items (it used to cut 19 courses down to 10)
+  return res.json();
 }
 
 // ── Course Management ──────────────────────────────────────────────
@@ -126,8 +128,9 @@ export async function getPageContent(cfg: CanvasConfig, courseId: string, pageUr
 // ── Grades & Calendar ──────────────────────────────────────────────
 
 export async function getGrades(cfg: CanvasConfig, courseId: string): Promise<unknown> {
-  // Returns the current user's enrollment including grades
-  return canvasFetch(cfg, `/courses/${courseId}/enrollments?state[]=active&per_page=10`);
+  // user_id=self: without it Canvas lists classmates' enrollments (10 of them,
+  // none carrying a score) and the student's own enrollment may not be among them
+  return canvasFetch(cfg, `/courses/${courseId}/enrollments?user_id=self`);
 }
 
 export async function getCalendarEvents(cfg: CanvasConfig): Promise<unknown> {
